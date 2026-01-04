@@ -1,0 +1,78 @@
+/**
+ * Fungsi utama untuk merender halaman web
+ */
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('index')
+    .setTitle("Rekap Perjalanan Dinas DPRD Konsel")
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/**
+ * Fungsi untuk menyimpan data perjalanan baru ke Sheet
+ */
+function submitDataToSheet(obj) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName("DataPerjalanan");
+    
+    // Jika sheet belum ada, buat baru dengan header
+    if (!sheet) {
+      sheet = ss.insertSheet("DataPerjalanan");
+      sheet.appendRow(["Timestamp", "Nama", "Jabatan", "Tujuan", "Tgl Berangkat", "Tgl Kembali", "Maksud"]);
+      sheet.getRange(1, 1, 1, 7).setFontWeight("bold").setBackground("#f3f4f6");
+    }
+    
+    sheet.appendRow([
+      new Date(), 
+      obj.nama, 
+      obj.jabatan, 
+      obj.tujuan, 
+      obj.tgl_berangkat, 
+      obj.tgl_kembali, 
+      obj.maksud
+    ]);
+    
+    return { success: true, message: "Data berhasil disimpan!" };
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  }
+}
+
+/**
+ * Fungsi untuk mengambil semua data dari Sheet untuk ditampilkan di tabel
+ */
+function getTableData() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName("DataPerjalanan");
+    if (!sheet) return [];
+    
+    const values = sheet.getDataRange().getValues();
+    if (values.length <= 1) return []; // Hanya header
+    
+    // Hilangkan header dan balik urutan agar data terbaru di atas
+    const data = values.slice(1).reverse().map(row => {
+      return {
+        timestamp: Utilities.formatDate(new Date(row[0]), "GMT+8", "dd/MM/yyyy"),
+        nama: row[1],
+        jabatan: row[2],
+        tujuan: row[3],
+        durasi: formatDateRange(row[4], row[5]),
+        maksud: row[6]
+      };
+    });
+    
+    return data;
+  } catch (e) {
+    return [];
+  }
+}
+
+// Helper untuk format tanggal di sisi server
+function formatDateRange(start, end) {
+  const s = new Date(start);
+  const e = new Date(end);
+  const options = { day: '2-digit', month: 'short' };
+  return s.toLocaleDateString('id-ID', options) + " - " + e.toLocaleDateString('id-ID', options);
+}
